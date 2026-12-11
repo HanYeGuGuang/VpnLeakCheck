@@ -13,6 +13,24 @@
 | 时区一致性 | 设备时区 vs IP 归属地时区（网站可读取，暴露 VPN 使用/真实位置） |
 | 本机接口 | 列出各接口地址（WebRTC 本地地址泄露面） |
 
+## 下载安装
+
+已编译好的 APK 在 [Releases · v1.0](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
+
+- `VpnLeakCheck-1.0-debug.apk` — 804 KB，debug 签名，minSdk 24，可直接安装
+
+下载直链：
+
+```text
+https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.0/VpnLeakCheck-1.0-debug.apk
+```
+
+```bash
+adb install -r VpnLeakCheck-1.0-debug.apk
+```
+
+也可以不用发行版：每次 push 后由 GitHub Actions 自动构建，在 Actions 页面下载 `VpnLeakCheck-debug-apk` 制品即可。
+
 ## 构建 APK
 
 ### 方式一：本机（需要 JDK 17 + Android SDK）
