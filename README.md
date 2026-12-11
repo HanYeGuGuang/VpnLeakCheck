@@ -1,2 +1,39 @@
-# VpnLeakCheck
-Android VPN 泄露检测工具：对比 VPN 与物理网络的 IPv4/IPv6、DNS、UDP-STUN 出口，检测时区与本地地址泄露
+# VPN 泄露检测 (VpnLeakCheck)
+
+检测 Android 上的 VPN 是否泄露：
+
+| 检测项 | 方法 |
+|---|---|
+| VPN 状态 | `TRANSPORT_VPN` 能力 + tun/wg/ppp 接口 |
+| IPv4 出口 | 分别经「默认网络(VPN)」与「底层物理网络」请求 ipify 等，对比两个 IP；相同 = 泄露 |
+| IPv6 泄露 | 同上，使用仅 IPv6 的端点 |
+| DNS 配置 | 对比 VPN 网络与物理网络下发的 DNS 服务器是否重叠 |
+| DNS 实测 | 解析 `whoami.akamai.net` 得到递归解析器出口 IP，对比两条路径，并按 ASN 判断是否属于本地运营商 |
+| UDP/WebRTC | 原生 STUN Binding 请求（UDP），对比两条路径看到的公网 IP |
+| 时区一致性 | 设备时区 vs IP 归属地时区（网站可读取，暴露 VPN 使用/真实位置） |
+| 本机接口 | 列出各接口地址（WebRTC 本地地址泄露面） |
+
+## 构建 APK
+
+### 方式一：本机（需要 JDK 17 + Android SDK）
+```bash
+# 设置 ANDROID_HOME，或在项目根目录创建 local.properties: sdk.dir=/path/to/Android/sdk
+./gradlew assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk
+```
+也可直接用 Android Studio 打开本目录，点 Run / Build APK。
+
+### 方式二：GitHub Actions（无需本地环境）
+把本目录推送到一个 GitHub 仓库，Actions 会自动构建，
+在 Actions 页面下载 `VpnLeakCheck-debug-apk` 即可。
+
+## 使用
+1. 先连接你的 VPN；2. 打开 App，自动检测；3. 看顶部结论与各项详情，可「复制报告」。
+建议再关闭 VPN 跑一次，作为「基线」对照。
+
+## 说明与局限
+- Android 允许应用绑定到物理网络，所以本工具能模拟「绕过 VPN 的应用」。
+  若 VPN 开了「始终开启 + 阻止没有 VPN 的连接」，真实 IP 请求会失败，此时显示为"无法对比"，属正常。
+- 结果依赖第三方公共服务（ipify、ipwho.is、Akamai、Google/Cloudflare STUN），服务不可达时对应项会显示警告。
+- 本工具只检测 IP/DNS/UDP 路径与时区，不检测浏览器指纹、账号登录等应用层暴露。
+- 仅请求 HTTPS / UDP-STUN，不上传、不保存任何数据。
