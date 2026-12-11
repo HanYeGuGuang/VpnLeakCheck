@@ -15,18 +15,18 @@
 
 ## 下载安装
 
-已编译好的 APK 在 [Releases · v1.0](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
+已编译好的 APK 在 [Releases · v1.1](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
 
-- `VpnLeakCheck-1.0-debug.apk` — 804 KB，debug 签名，minSdk 24，可直接安装
+- `VpnLeakCheck-1.1-debug.apk` — 810 KB，debug 签名，minSdk 24，可直接安装
 
 下载直链：
 
 ```text
-https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.0/VpnLeakCheck-1.0-debug.apk
+https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.1/VpnLeakCheck-1.1-debug.apk
 ```
 
 ```bash
-adb install -r VpnLeakCheck-1.0-debug.apk
+adb install -r VpnLeakCheck-1.1-debug.apk
 ```
 
 也可以不用发行版：每次 push 后由 GitHub Actions 自动构建，在 Actions 页面下载 `VpnLeakCheck-debug-apk` 制品即可。
@@ -55,3 +55,12 @@ adb install -r VpnLeakCheck-1.0-debug.apk
 - 结果依赖第三方公共服务（ipify、ipwho.is、Akamai、Google/Cloudflare STUN），服务不可达时对应项会显示警告。
 - 本工具只检测 IP/DNS/UDP 路径与时区，不检测浏览器指纹、账号登录等应用层暴露。
 - 仅请求 HTTPS / UDP-STUN，不上传、不保存任何数据。
+
+## 解决方案功能
+检测结果为 ❌ / ⚠️ 的卡片底部会出现「🛠 查看解决方案」，展开后给出针对该项的具体修复步骤，
+并提供一键跳转系统 VPN 设置 / 网络设置（私人 DNS）/ 日期时间设置的按钮。
+「复制报告」也会附带对应的解决方案。方案文案集中在 `Solutions.kt`，可按需修改。
+
+## 版本历史
+- **v1.1**（2026-12-11）：新增「查看解决方案」与一键跳转系统设置；文案集中在 `Solutions.kt`
+- **v1.0**（2026-12-11）：首个版本，8 项检测
