@@ -17,12 +17,14 @@
 
 已编译好的 APK 在 [Releases · v1.1](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
 
-- `VpnLeakCheck-1.1-debug.apk` — 810 KB，debug 签名，minSdk 24，可直接安装
+- `VpnLeakCheck-1.1-debug.apk` — 安装包，810 KB，debug 签名，minSdk 24，versionCode 2 / versionName 1.1
+- `VpnLeakCheck-1.1-source.zip` — 完整工程源码压缩包，版本号与 APK 一致（versionCode 2 / versionName 1.1）
 
 下载直链：
 
 ```text
 https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.1/VpnLeakCheck-1.1-debug.apk
+https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.1/VpnLeakCheck-1.1-source.zip
 ```
 
 ```bash
