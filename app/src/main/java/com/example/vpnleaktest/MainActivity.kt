@@ -4,11 +4,13 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -201,8 +203,52 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
             setPadding(0, dp(6), 0, 0)
         })
+        Solutions.forResult(r)?.let { addSolution(card, it) }
         val lp = matchWrap().apply { topMargin = dp(10) }
         list.addView(card, lp)
+    }
+
+    /** 在卡片底部加一个可展开的「解决方案」区域。 */
+    private fun addSolution(card: LinearLayout, s: Solution) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.parseColor("#EAF2FB"), 10)
+        }
+        body.addView(TextView(this).apply {
+            text = s.steps
+            textSize = 13f
+            setTextColor(Color.parseColor("#1F3B57"))
+            setTextIsSelectable(true)
+        })
+        for (a in s.actions) {
+            body.addView(Button(this).apply {
+                text = a.label
+                setOnClickListener {
+                    try {
+                        startActivity(Intent(a.intentAction))
+                    } catch (e: Exception) {
+                        Toast.makeText(this@MainActivity, "无法打开该设置页，请手动前往系统设置", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }, matchWrap().apply { topMargin = dp(8) })
+        }
+
+        val toggle = TextView(this).apply {
+            text = "🛠 查看解决方案 ▾"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1565C0"))
+            setPadding(0, dp(10), 0, dp(4))
+            setOnClickListener {
+                val open = body.visibility == View.VISIBLE
+                body.visibility = if (open) View.GONE else View.VISIBLE
+                text = if (open) "🛠 查看解决方案 ▾" else "🛠 收起解决方案 ▴"
+            }
+        }
+        card.addView(toggle)
+        card.addView(body, matchWrap())
     }
 
     private fun copyReport() {
@@ -210,6 +256,7 @@ class MainActivity : Activity() {
         val sb = StringBuilder("VPN 泄露检测报告  $time\n结论：$verdictText\n")
         for (r in results) {
             sb.append("\n[${r.level}] ${r.title}\n${r.detail}\n")
+            Solutions.forResult(r)?.let { sb.append("解决方案：\n${it.steps}\n") }
         }
         val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cb.setPrimaryClip(ClipData.newPlainText("vpn-leak-report", sb.toString()))
