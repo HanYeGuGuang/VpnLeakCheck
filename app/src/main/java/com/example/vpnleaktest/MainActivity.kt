@@ -205,7 +205,8 @@ class MainActivity : Activity() {
         })
         Solutions.forResult(r)?.let { addSolution(card, it) }
         val lp = matchWrap().apply { topMargin = dp(10) }
-        list.addView(card, lp)
+        // IP 地址概览固定置顶
+        if (r.title == "IP 地址概览") list.addView(card, 0, lp) else list.addView(card, lp)
     }
 
     /** 在卡片底部加一个可展开的「解决方案」区域。 */

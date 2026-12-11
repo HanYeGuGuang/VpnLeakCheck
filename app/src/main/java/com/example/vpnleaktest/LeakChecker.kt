@@ -122,6 +122,15 @@ class LeakChecker(ctx: Context) {
     private fun dnsOf(n: Network): List<String> =
         cm.getLinkProperties(n)?.dnsServers?.mapNotNull { it.hostAddress?.substringBefore('%') } ?: emptyList()
 
+    /** 某网络的接口名与本机（内网）地址 */
+    private fun addrsOf(n: Network?): String {
+        val lp = n?.let { cm.getLinkProperties(it) } ?: return "（无）"
+        val addrs = lp.linkAddresses
+            .mapNotNull { it.address.hostAddress?.substringBefore('%') }
+            .filterNot { it.startsWith("fe80", ignoreCase = true) }
+        return "${lp.interfaceName ?: "?"}: ${if (addrs.isEmpty()) "（无）" else addrs.joinToString(", ")}"
+    }
+
     private fun privateDns(n: Network): String? {
         if (Build.VERSION.SDK_INT < 28) return null
         val lp = cm.getLinkProperties(n) ?: return null
@@ -248,6 +257,37 @@ class LeakChecker(ctx: Context) {
                 )
             else ->
                 add("IPv6 泄露", Level.OK, "IPv6 出口：${fmt(defIp6)}\n与物理网络不同，请确认其属于 VPN 服务商。")
+        }
+
+        // 3.5 IP 地址概览：当前 IP vs 物理 IP ------------------------------
+        kotlin.run {
+            fun line(v4: String?, v6: String?): String {
+                val a = if (v4 != null) "IPv4  ${fmt(v4)}" else "IPv4  （无法获取）"
+                val b = if (v6 != null) "IPv6  ${fmt(v6)}" else "IPv6  （无）"
+                return "$a\n$b"
+            }
+            val sb = StringBuilder()
+            sb.append("【当前 IP】应用实际使用的出口（默认网络：${transportName(activeCaps)}）\n")
+            sb.append(line(defIp4, defIp6)).append("\n")
+            sb.append("  内网地址  ${addrsOf(active)}\n\n")
+            if (vpn) {
+                sb.append("【物理 IP】绕过 VPN、经底层网络（${transportName(physCaps)}）直连看到的真实出口\n")
+                if (physical == null) {
+                    sb.append("找不到底层物理网络。\n")
+                } else {
+                    sb.append(line(phyIp4, phyIp6)).append("\n")
+                    sb.append("  内网地址  ${addrsOf(physical)}\n")
+                    if (phyIp4 == null && phyIp6 == null) {
+                        sb.append("未能直连获取（可能被锁定模式阻断，这通常是好事）。\n")
+                    }
+                }
+            } else {
+                sb.append("【物理 IP】未使用 VPN，物理 IP 即当前 IP。\n")
+                sb.append("  内网地址  ${addrsOf(active)}\n")
+            }
+            val leaked = vpn && ((defIp4 != null && defIp4 == phyIp4) || (defIp6 != null && defIp6 == phyIp6))
+            if (leaked) sb.append("\n⚠ 当前 IP 与物理 IP 相同：真实地址已暴露。")
+            add("IP 地址概览", if (leaked) Level.FAIL else Level.INFO, sb.toString().trimEnd())
         }
 
         // 4. DNS 服务器配置 -------------------------------------------------
