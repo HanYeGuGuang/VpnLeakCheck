@@ -45,7 +45,8 @@ object Net {
     }
 }
 
-class LeakChecker(ctx: Context) {
+class LeakChecker(context: Context) {
+    private val ctx: Context = context.applicationContext
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val v4Services = listOf(
@@ -199,9 +200,17 @@ class LeakChecker(ctx: Context) {
             )
         }
 
+        // 真实 IP 基线：未开 VPN 时自动保存，开 VPN 且无法直连时用它对比 ----------
+        val prefs = ctx.getSharedPreferences("real_ip_baseline", Context.MODE_PRIVATE)
+        val b4 = prefs.getString("ip4", null)
+        val b6 = prefs.getString("ip6", null)
+        val bNet = prefs.getString("net", "") ?: ""
+        val bTs = prefs.getLong("ts", 0L)
+
         // 2. IPv4 出口 -----------------------------------------------------
         val defIp4 = fetchIp(active, v4Services, 6000)
-        val phyIp4 = if (vpn && physical != null) fetchIp(physical, v4Services, 6000) else null
+        val directIp4 = if (vpn && physical != null) fetchIp(physical, v4Services, 6000) else null
+        val phyIp4 = directIp4 ?: (if (vpn) b4 else null)
 
         when {
             defIp4 == null ->
@@ -213,7 +222,8 @@ class LeakChecker(ctx: Context) {
             phyIp4 == null ->
                 add(
                     "公网 IPv4 出口", Level.INFO,
-                    "VPN 出口：${fmt(defIp4)}\n未能经物理网络直连取得真实 IP（可能被锁定/Always-on 阻断，或物理网络暂不可用），无法对比。请自行确认该 IP 属于你的 VPN 服务商。"
+                    "VPN 出口：${fmt(defIp4)}\n无法取得真实 IP：当前 VPN 不允许应用绕过隧道（系统把所有请求都强制送进 VPN），所以无法直连测出物理 IP，也还没有基线。这说明普通应用绕不过 VPN，是好事。\n" +
+                        "👉 获取真实 IP 的办法：先断开 VPN，打开本工具检测一次（会自动保存真实 IP 基线），再连接 VPN 重新检测，即可对比。"
                 )
             defIp4 == phyIp4 ->
                 add(
@@ -232,7 +242,7 @@ class LeakChecker(ctx: Context) {
                 } else {
                     add(
                         "公网 IPv4 出口", Level.OK,
-                        "VPN 出口：${fmt(defIp4)}\n真实 IP：${fmt(phyIp4)}\n两者不同，IPv4 流量已走 VPN。"
+                        "VPN 出口：${fmt(defIp4)}\n真实 IP：${fmt(phyIp4)}${if (directIp4 == null) "（来自未开 VPN 时保存的基线）" else ""}\n两者不同，IPv4 流量已走 VPN。"
                     )
                 }
             }
@@ -240,7 +250,26 @@ class LeakChecker(ctx: Context) {
 
         // 3. IPv6 ----------------------------------------------------------
         val defIp6 = fetchIp(active, v6Services, 4000)
-        val phyIp6 = if (vpn && physical != null) fetchIp(physical, v6Services, 4000) else null
+        val directIp6 = if (vpn && physical != null) fetchIp(physical, v6Services, 4000) else null
+        val phyIp6 = directIp6 ?: (if (vpn) b6 else null)
+
+        // 保存/更新基线（只在拿到"真实"地址时：无 VPN，或 VPN 允许直连）
+        fun saveBaseline(v4: String?, v6: String?, netName: String) {
+            if (v4 == null && v6 == null) return
+            prefs.edit()
+                .putString("ip4", v4).putString("ip6", v6)
+                .putString("net", netName).putLong("ts", System.currentTimeMillis())
+                .apply()
+        }
+        if (!vpn) saveBaseline(defIp4, defIp6, transportName(activeCaps))
+        else if (directIp4 != null || directIp6 != null) saveBaseline(directIp4, directIp6, transportName(physCaps))
+
+        val fromBaseline = vpn && directIp4 == null && directIp6 == null && (b4 != null || b6 != null)
+        val baseNote = if (fromBaseline) {
+            val t = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(bTs))
+            val diff = if (bNet.isNotEmpty() && bNet != transportName(physCaps)) "；当时网络为 $bNet，与当前底层网络不同，仅供参考" else ""
+            "（取自 $t 未开 VPN 时保存的基线$diff）"
+        } else ""
         when {
             !vpn ->
                 add("IPv6 泄露", Level.INFO, if (defIp6 != null) "当前 IPv6 出口：${fmt(defIp6)}" else "未获取到 IPv6 出口（网络无 IPv6 或不可达）。")
@@ -277,8 +306,11 @@ class LeakChecker(ctx: Context) {
                 } else {
                     sb.append(line(phyIp4, phyIp6)).append("\n")
                     sb.append("  内网地址  ${addrsOf(physical)}\n")
-                    if (phyIp4 == null && phyIp6 == null) {
-                        sb.append("未能直连获取（可能被锁定模式阻断，这通常是好事）。\n")
+                    if (fromBaseline) {
+                        sb.append("来源：$baseNote\n")
+                    } else if (phyIp4 == null && phyIp6 == null) {
+                        sb.append("无法获取：VPN 禁止应用绕过隧道（这是好事），且还没有基线。\n")
+                        sb.append("👉 先断开 VPN 打开本工具检测一次，自动保存真实 IP 后再连 VPN 检测。\n")
                     }
                 }
             } else {
@@ -345,7 +377,7 @@ class LeakChecker(ctx: Context) {
                 add("UDP / WebRTC(STUN) 泄露", Level.WARN, "STUN 请求无响应：UDP 可能被 VPN 阻断或网络拦截，无法验证 UDP 路径（WebRTC 可能无法工作，但这不代表泄露）。")
             !vpn ->
                 add("UDP / WebRTC(STUN) 泄露", Level.INFO, "UDP 出口：$stDef")
-            stPhy != null && stDef == stPhy ->
+            (stPhy != null && stDef == stPhy) || (phyIp4 != null && stDef == phyIp4) ->
                 add(
                     "UDP / WebRTC(STUN) 泄露", Level.FAIL,
                     "⚠ UDP 流量暴露真实 IP：${fmt(stDef)}\n浏览器 WebRTC、语音/视频通话、游戏可能因此泄露。请检查 VPN 是否代理 UDP。"
