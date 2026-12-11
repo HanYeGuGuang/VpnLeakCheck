@@ -15,20 +15,20 @@
 
 ## 下载安装
 
-已编译好的 APK 在 [Releases · v1.2](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
+已编译好的 APK 在 [Releases · v1.3](https://github.com/HanYeGuGuang/VpnLeakCheck/releases/latest)：
 
-- `VpnLeakCheck-1.2-debug.apk` — 安装包，811 KB，debug 签名，minSdk 24，versionCode 3 / versionName 1.2
-- `VpnLeakCheck-1.2-source.zip` — 完整工程源码压缩包，版本号与 APK 一致（versionCode 3 / versionName 1.2）
+- `VpnLeakCheck-1.3-debug.apk` — 安装包，813 KB，debug 签名，minSdk 24，versionCode 4 / versionName 1.3
+- `VpnLeakCheck-1.3-source.zip` — 完整工程源码压缩包，版本号与 APK 一致（versionCode 4 / versionName 1.3）
 
 下载直链：
 
 ```text
-https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.2/VpnLeakCheck-1.2-debug.apk
-https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.2/VpnLeakCheck-1.2-source.zip
+https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.3/VpnLeakCheck-1.3-debug.apk
+https://github.com/HanYeGuGuang/VpnLeakCheck/releases/download/v1.3/VpnLeakCheck-1.3-source.zip
 ```
 
 ```bash
-adb install -r VpnLeakCheck-1.2-debug.apk
+adb install -r VpnLeakCheck-1.3-debug.apk
 ```
 
 也可以不用发行版：每次 push 后由 GitHub Actions 自动构建，在 Actions 页面下载 `VpnLeakCheck-debug-apk` 制品即可。
@@ -69,7 +69,14 @@ adb install -r VpnLeakCheck-1.2-debug.apk
 - **物理 IP**：绕过 VPN、经底层 Wi-Fi/蜂窝网络直连得到的真实出口及内网地址。
 两者相同即标红，表示真实地址已暴露。
 
+## 真实 IP 基线（无法直连获取物理 IP 时）
+多数 VPN 默认禁止应用绕过隧道，开着 VPN 时应用无法直连物理网络，因此测不到真实 IP。
+本工具的做法：**未开 VPN 时自动保存真实 IP（基线）**；开 VPN 后若无法直连，就拿基线来对比。
+使用步骤：① 先断开 VPN，打开本工具检测一次；② 再连接 VPN，重新检测。
+注意：换了网络（Wi-Fi ↔ 蜂窝）或运营商重新分配 IP 后，基线可能过期，需重新保存。
+
 ## 版本历史
+- **v1.3**（2026-12-11）：未开 VPN 时自动保存真实 IP 基线，开 VPN 无法直连时用基线对比；检测说明更明确
 - **v1.2**（2026-12-11）：新增「IP 地址概览」并固定置顶，当前 IP / 物理 IP 与内网地址并列对照
 - **v1.1**（2026-12-11）：新增「查看解决方案」与一键跳转系统设置；文案集中在 `Solutions.kt`
 - **v1.0**（2026-12-11）：首个版本，8 项检测
